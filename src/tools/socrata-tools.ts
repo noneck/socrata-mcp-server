@@ -745,18 +745,16 @@ function tryParseUrlIdentifier(input: string): ParsedFetchIdentifier | null {
 }
 
 function parseFetchIdentifier(rawId: string): ParsedFetchIdentifier {
-  // A portal written with its scheme would add a colon to the parts read below (#129).
-  const trimmed = rawId.trim().replace(/^(dataset|record):https?:\/\//i, '$1:');
+  const trimmed = rawId.trim();
   if (!trimmed) {
     throw new McpError(ErrorCode.InvalidParams, 'Document ID is required');
   }
 
   if (trimmed.startsWith('dataset:') || trimmed.startsWith('record:')) {
-    const parts = trimmed.split(':');
-    const kind = parts[0] as 'dataset' | 'record';
-    const domain = parts[1];
-    const datasetId = parts[2];
-    const recordId = parts[3];
+    // A portal may be written with its scheme or a port, and either adds a colon (#129).
+    const parts = /^(dataset|record):\s*(?:https?:\/\/)?([^:]*(?::\d+(?=:))?):([^:]*)(?::([^:]*))?/i.exec(trimmed);
+    const kind = trimmed.split(':')[0] as 'dataset' | 'record';
+    const [domain, datasetId, recordId] = parts?.slice(2) ?? [];
 
     if (!domain || !datasetId) {
       throw new McpError(
@@ -774,14 +772,14 @@ function parseFetchIdentifier(rawId: string): ParsedFetchIdentifier {
 
     return {
       kind,
-      domain: domain.toLowerCase(),
+      domain: resolvePortalDomain(domain, FETCH_NAMES_A_PORTAL),
       datasetId: datasetId.toLowerCase(),
       recordId
     };
   }
 
   let parsed = tryParseUrlIdentifier(trimmed);
-  if (!parsed && trimmed.includes('/')) {
+  if (!parsed && trimmed.includes('/') && !/^https?:/i.test(trimmed)) {
     parsed = tryParseUrlIdentifier(`https://${trimmed}`);
   }
   if (parsed) {
@@ -798,7 +796,7 @@ function parseFetchIdentifier(rawId: string): ParsedFetchIdentifier {
     };
   }
 
-  const colonParts = trimmed.split(':');
+  const colonParts = trimmed.replace(/^https?:\/\//i, '').split(':');
   if (colonParts.length === 2) {
     const [first, second] = colonParts;
     if (STRICT_DATASET_ID_REGEX.test(first) && second) {
