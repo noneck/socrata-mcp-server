@@ -34,7 +34,10 @@ export function allowedPortal(domain: string): string {
   return domain;
 }
 
+/** Refuses a redirect to `url` when that is a portal outside the list. */
+export function allowedRedirect(url: string): void {
+  refuseUnlisted(url, 'The portal answered with a redirect to');
+}
+
 /** Stops a redirect to a portal outside the list. Axios calls it before each redirected request. */
-export const allowedOnRedirect: NonNullable<AxiosRequestConfig['beforeRedirect']> = (options) => {
-  refuseUnlisted(options.href, 'The portal answered with a redirect to');
-};
+export const allowedOnRedirect: NonNullable<AxiosRequestConfig['beforeRedirect']> = (options) => allowedRedirect(options.href);

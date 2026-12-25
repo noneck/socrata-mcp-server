@@ -1,5 +1,5 @@
 import axios, { AxiosError, AxiosRequestConfig, AxiosResponse } from 'axios';
-import { allowedOnRedirect } from './allowed-portals.js';
+import { allowedOnRedirect, allowedRedirect } from './allowed-portals.js';
 import { McpError, ErrorCode } from './mcp-errors.js';
 import { appTokenHeader, appTokenOnRedirect } from './app-token.js';
 import { allowanceMs, callBudget, timeBounds, type CallBudget } from './call-budget.js';
@@ -198,6 +198,8 @@ function redirectRefusal(response: AxiosResponse, requestUrl: string): McpError 
     }
   }
   if (to && to !== from) {
+    // Never send a caller to a portal this server would refuse.
+    allowedRedirect(`https://${to}`);
     return new McpError(
       ErrorCode.InvalidParams,
       `The portal ${from} answered this request with ${answered}, pointing to ${to}. This server does not follow a redirect on a data query; call again with domain "${to}".`

@@ -120,6 +120,12 @@ describe('a redirect', () => {
     expect(await calls['get_data metrics'](LISTED)).toMatchObject({ rowCount: null });
     expect(portals.seen.some(({ url }) => url.includes(OTHER))).toBe(false);
   });
+  it('of a data query names the list, not a portal that would be refused', async () => {
+    portals.answer = () => ({ status: 301, location: `https://${OTHER}/api/v3/views/${ID}/query.json` });
+    await expect(calls['get_data query'](LISTED)).rejects.toThrow('limited to');
+    portals.answer = () => ({ status: 301, location: `https://${ALSO}/api/v3/views/${ID}/query.json` });
+    await expect(calls['get_data query'](LISTED)).rejects.toThrow(`call again with domain "${ALSO}"`);
+  });
   it('to a listed portal is followed', async () => {
     redirectTo(ALSO);
     expect(await calls['get_data metadata'](LISTED)).toMatchObject({ name: 'A dataset' });
