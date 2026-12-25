@@ -69,7 +69,7 @@ SKILL_POSTURE=                                 # Optional skill-guidance posture
 
 An instance of the [civic-ai-tools website](https://github.com/npstorey/civic-ai-tools-website) that fronts a single portal sets this server's `DATA_PORTAL_URL` and the app's `SITE_DEFAULT_PORTAL` to the same portal.
 
-<a id="without-an-app-token"></a>**The app token is optional.** Portals refuse a data query on their current API (`/api/v3`) without one, so a portal that receives no token is asked through its older API (`/resource/<id>.json`), which answers the same SoQL. Three things differ there: the portal applies its lower anonymous rate, so a busy server sees more 429s; `SELECT *` leaves out the system fields (`:id`, `:updated_at`), which a query can still select by name; and `UNION`, `INTERSECT` and `MINUS` are refused.
+<a id="without-an-app-token"></a>**The app token is optional.** Portals refuse a data query on their current API (`/api/v3`) without one, so a portal that receives no token is asked through its older API (`/resource/<id>.json`), which answers the same SoQL. Four things differ there: the portal applies its lower anonymous rate, so a busy server sees more 429s; `SELECT *` leaves out the system fields (`:id`, `:updated_at`), which a query can still select by name; `UNION`, `INTERSECT` and `MINUS` are refused; and the statement travels in the address, so a very long one gets the portal's 414 (measured at 45 KB; 13 KB was answered).
 
 ## Available tools
 
