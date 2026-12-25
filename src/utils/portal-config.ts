@@ -46,7 +46,7 @@ export function getDefaultDomain(): string | undefined {
  */
 function hostNamed(portal: string): string | undefined {
   const host = portal.trim().replace(/^https?:\/\//i, '').replace(/[/?#].*$/s, '');
-  if (!/^[\p{L}\p{N}._-]+(:\d+)?$/u.test(host) || !URL.canParse(`https://${host}`)) return undefined;
+  if (!/^(\[[\da-f:.]+\]|[\p{L}\p{N}._-]+)(:\d+)?$/iu.test(host) || !URL.canParse(`https://${host}`)) return undefined;
   return new URL(`https://${host}`).host;
 }
 

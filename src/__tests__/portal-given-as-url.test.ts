@@ -62,6 +62,11 @@ describe('domain given as a URL', () => {
     expect(hostsCalled()).toEqual([`${HOST}:8443`]);
   });
 
+  it('an IPv6 address is a host', async () => {
+    await handleSocrataTool({ type: 'metadata', domain: '[::1]:8000', dataset_id: 'abcd-1234' });
+    expect(hostsCalled()).toEqual(['[::1]:8000']);
+  });
+
   it('the default port, written out, is the same portal', async () => {
     await handleSocrataTool({ type: 'metadata', domain: `https://${HOST}:443/`, dataset_id: 'abcd-1234' });
     expect(portals.seen[0].url).toBe(`https://${HOST}/api/views/abcd-1234`);
@@ -99,6 +104,14 @@ describe('fetch', () => {
     expect(portals.seen.every((seen) => seen.url.includes('/abcd-1234'))).toBe(true);
     expect(url.split('?')[0]).toBe(`https://${host}/dataset/abcd-1234`);
   });
+
+  it.each([`dataset:https://${HOST}/d/abcd-1234`, `dataset:ftp://${HOST}:abcd-1234`, `dataset:https:${HOST}:abcd-1234`])(
+    'an identifier with no portal and id in their places is refused, and nothing is sent: %s',
+    async (id) => {
+      await expect(handleFetchTool({ id })).rejects.toMatchObject({ code: ErrorCode.InvalidParams });
+      expect(portals.seen).toEqual([]);
+    }
+  );
 
   it.each(['dataset:not a host:abcd-1234', `record:not a host:abcd-1234:${ROW}`])('%s is refused, and nothing is sent', async (id) => {
     const refusal = await handleFetchTool({ id }).catch((e) => e);
