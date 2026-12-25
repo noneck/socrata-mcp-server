@@ -708,10 +708,7 @@ function tryParseUrlIdentifier(input: string): ParsedFetchIdentifier | null {
     // `data.example.gov:abcd-1234` parses as a URL whose scheme is the host and whose hostname
     // is empty. Returning that empty domain let the fetch handler fill it with the default
     // portal — a portal the call did not name. Leave it to the `<domain>:<dataset-id>` branch.
-    if (!url.hostname) {
-      return null;
-    }
-    if (!/^https?:$/.test(url.protocol) || url.username || url.password) {
+    if (!url.hostname || !/^https?:$/.test(url.protocol) || url.username || url.password) {
       return null;
     }
     const datasetMatch = url.pathname.match(DATASET_ID_IN_PATH_REGEX);
