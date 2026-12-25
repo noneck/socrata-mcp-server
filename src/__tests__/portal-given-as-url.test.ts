@@ -62,6 +62,11 @@ describe('domain given as a URL', () => {
     expect(hostsCalled()).toEqual([`${HOST}:8443`]);
   });
 
+  it('an IPv6 address is a host', async () => {
+    await handleSocrataTool({ type: 'metadata', domain: '[::1]:8000', dataset_id: 'abcd-1234' });
+    expect(hostsCalled()).toEqual(['[::1]:8000']);
+  });
+
   it('the default port, written out, is the same portal', async () => {
     await handleSocrataTool({ type: 'metadata', domain: `https://${HOST}:443/`, dataset_id: 'abcd-1234' });
     expect(portals.seen[0].url).toBe(`https://${HOST}/api/views/abcd-1234`);
@@ -100,6 +105,14 @@ describe('fetch', () => {
     expect(url.split('?')[0]).toBe(`https://${host}/dataset/abcd-1234`);
   });
 
+  it.each([`dataset:https://${HOST}/d/abcd-1234`, `dataset:ftp://${HOST}:abcd-1234`, `dataset:https:${HOST}:abcd-1234`])(
+    'an identifier with no portal and id in their places is refused, and nothing is sent: %s',
+    async (id) => {
+      await expect(handleFetchTool({ id })).rejects.toMatchObject({ code: ErrorCode.InvalidParams });
+      expect(portals.seen).toEqual([]);
+    }
+  );
+
   it.each(['dataset:not a host:abcd-1234', `record:not a host:abcd-1234:${ROW}`])('%s is refused, and nothing is sent', async (id) => {
     const refusal = await handleFetchTool({ id }).catch((e) => e);
     expect(refusal).toMatchObject({ code: ErrorCode.InvalidParams });
@@ -114,6 +127,14 @@ describe('fetch', () => {
     const again = bodyOf(await handleFetchTool({ id: first.url }));
     expect(again.text).toBe(first.text);
     expect(again.url).toBe(first.url);
+  });
+
+  it('the link keeps the portal of a record on another port', async () => {
+    const { url } = bodyOf(await handleFetchTool({ id: `record:https://${HOST}:8443:abcd-1234:${ROW}` }));
+    documentCache.clear();
+    portals.seen.length = 0;
+    expect(bodyOf(await handleFetchTool({ id: url })).url).toBe(url);
+    expect(hostsCalled()).toEqual([`${HOST}:8443`]);
   });
 
   it('a row id with a reserved character survives the link', async () => {

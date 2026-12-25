@@ -717,7 +717,7 @@ function tryParseUrlIdentifier(input: string): ParsedFetchIdentifier | null {
     }
 
     const datasetId = datasetMatch[0].toLowerCase();
-    const domain = url.hostname.toLowerCase();
+    const domain = url.host.toLowerCase();
 
     let recordId: string | undefined;
     const rowMatch = url.pathname.match(/row\/(row-[^\/?]+|[^\/?]+)/i);
@@ -752,7 +752,7 @@ function parseFetchIdentifier(rawId: string): ParsedFetchIdentifier {
 
   if (trimmed.startsWith('dataset:') || trimmed.startsWith('record:')) {
     // A portal may be written with its scheme or a port, and either adds a colon (#129).
-    const parts = /^(dataset|record):\s*(?:https?:\/\/)?([^:]*(?::\d+(?=:))?):([^:]*)(?::([^:]*))?/i.exec(trimmed);
+    const parts = /^(dataset|record):\s*(?:https?:\/\/)?(?!https?:)([^:]*(?::\d+(?=:))?):([^:/]*)(?::([^:]*))?/i.exec(trimmed);
     const kind = trimmed.split(':')[0] as 'dataset' | 'record';
     const [domain, datasetId, recordId] = parts?.slice(2) ?? [];
 
