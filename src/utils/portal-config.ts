@@ -40,12 +40,14 @@ export function getDefaultDomain(): string | undefined {
 
 /**
  * The host in a portal a call names (#129). The argument is a host, and a caller may give the portal's
- * address instead (`https://data.example.gov/`), so a scheme, a path and capitals are read past.
- * Undefined when what is left cannot be a host.
+ * address instead (`https://data.example.gov/`), so the scheme, a path and capitals are read past.
+ * Undefined when what is left is not a host, with or without a port: another scheme, a user name or a
+ * space is refused, not guessed at.
  */
 function hostNamed(portal: string): string | undefined {
-  const host = portal.trim().replace(/^https?:\/\//i, '').replace(/[/?#].*$/s, '').toLowerCase();
-  return URL.canParse(`https://${host}`) ? host : undefined;
+  const host = portal.trim().replace(/^https?:\/\//i, '').replace(/[/?#].*$/s, '');
+  if (!/^[\p{L}\p{N}._-]+(:\d+)?$/u.test(host) || !URL.canParse(`https://${host}`)) return undefined;
+  return new URL(`https://${host}`).host;
 }
 
 /**

@@ -6,6 +6,7 @@
  */
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { handleFetchTool, handleSocrataTool } from '../tools/socrata-tools.js';
+import { documentCache } from '../utils/cache.js';
 import { ErrorCode } from '../utils/mcp-errors.js';
 import { loopbackPortals, type LoopbackPortals } from './loopback-portals.js';
 import { misclassifyingWordsIn } from './misclassifying-words.js';
@@ -20,6 +21,7 @@ beforeAll(async () => {
 afterAll(() => portals.close());
 beforeEach(() => {
   portals.reset();
+  documentCache.clear();
   portals.answer = (url) => ({ body: url.includes('/api/views/') ? { name: 'A dataset', columns: [] } : [{ ':id': ROW, count: '1' }] });
   vi.stubEnv('DATA_PORTAL_URL', 'https://data.default.example');
 });
@@ -60,7 +62,16 @@ describe('domain given as a URL', () => {
     expect(hostsCalled()).toEqual([`${HOST}:8443`]);
   });
 
-  it.each(['https://', '/', 'New York City', 'https://New York City/'])(
+  it('the default port, written out, is the same portal', async () => {
+    await handleSocrataTool({ type: 'metadata', domain: `https://${HOST}:443/`, dataset_id: 'abcd-1234' });
+    expect(portals.seen[0].url).toBe(`https://${HOST}/api/views/abcd-1234`);
+  });
+
+  const NO_HOST = [
+    'https://', '/', 'New York City', 'https://New York City/', 'https:/data.portal.example', `ftp://${HOST}`, `mailto:me@${HOST}`,
+    `https://me:secret@${HOST}/`, `data.listed.example@${HOST}`, `https://${HOST}\\x`, 'data.portal\n.example', `https://${HOST}:`
+  ];
+  it.each(NO_HOST)(
     'text that holds no host is refused, and the default portal is not called in its place: "%s"',
     async (domain) => {
       const refusal = await handleSocrataTool({ type: 'metadata', domain, dataset_id: 'abcd-1234' }).catch((e) => e);
@@ -74,11 +85,26 @@ describe('domain given as a URL', () => {
 
 describe('fetch', () => {
   it.each([
-    [`dataset:https://${HOST}:abcd-1234`, 'metadata'],
-    [`record:https://${HOST}:abcd-1234:${ROW}`, 'a row']
-  ])('an identifier whose portal carries a scheme is read: %s', async (id) => {
-    await handleFetchTool({ id });
-    expect(hostsCalled()).toEqual([HOST]);
+    [`dataset:https://${HOST}:abcd-1234`, HOST],
+    [`dataset: https://${HOST}/:abcd-1234`, HOST],
+    [`dataset:${HOST}/some/path:abcd-1234`, HOST],
+    [`dataset:https://${HOST}:8443:abcd-1234`, `${HOST}:8443`],
+    [`https://${HOST}:abcd-1234`, HOST],
+    [`record:https://${HOST}:abcd-1234:${ROW}`, HOST],
+    [`record:https://${HOST}/some/path:abcd-1234:${ROW}`, HOST],
+    [`record:${HOST}:8443:abcd-1234:${ROW}`, `${HOST}:8443`]
+  ])('the portal of an identifier is read as domain is: %s', async (id, host) => {
+    const { url } = bodyOf(await handleFetchTool({ id }));
+    expect(hostsCalled()).toEqual([host]);
+    expect(portals.seen.every((seen) => seen.url.includes('/abcd-1234'))).toBe(true);
+    expect(url.split('?')[0]).toBe(`https://${host}/dataset/abcd-1234`);
+  });
+
+  it.each(['dataset:not a host:abcd-1234', `record:not a host:abcd-1234:${ROW}`])('%s is refused, and nothing is sent', async (id) => {
+    const refusal = await handleFetchTool({ id }).catch((e) => e);
+    expect(refusal).toMatchObject({ code: ErrorCode.InvalidParams });
+    expect(refusal.message).toContain('is not a host');
+    expect(portals.seen).toEqual([]);
   });
 
   it('a record carries a full link to its dataset, which fetch reads back as the same record', async () => {
