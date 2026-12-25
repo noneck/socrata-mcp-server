@@ -57,6 +57,13 @@ describe('summarizeCall', () => {
     expect(line).toBe(`tool=fetch portal=portal.example.test dataset=abcd-1234 args=id:${`record:portal.example.test:abcd-1234:${TEXT}`.length}`);
   });
 
+  it.each(['/Some-Topic/City-Jobs/abcd-1234', '/dataset/City-Jobs/abcd-1234/row/wxyz-5678', '/d/ABCD-1234?row_id=wxyz-5678'])(
+    'names the dataset that fetch reads in a web address: %s',
+    (path) => {
+      expect(summarizeCall('fetch', { id: `https://portal.example.test${path}` })).toContain('portal=portal.example.test dataset=abcd-1234 ');
+    }
+  );
+
   it('shows a tool or argument name that is not name-shaped by its length', () => {
     expect(summarizeCall(`${TEXT} please`, { [`${TEXT} key`]: 'x' })).not.toContain(TEXT);
     expect(logName(`${TEXT} name`)).toBe(`{name}:${`${TEXT} name`.length}`);
