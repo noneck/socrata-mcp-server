@@ -717,7 +717,7 @@ function tryParseUrlIdentifier(input: string): ParsedFetchIdentifier | null {
     }
 
     const datasetId = datasetMatch[0].toLowerCase();
-    const domain = url.hostname.toLowerCase();
+    const domain = url.host.toLowerCase();
 
     let recordId: string | undefined;
     const rowMatch = url.pathname.match(/row\/(row-[^\/?]+|[^\/?]+)/i);

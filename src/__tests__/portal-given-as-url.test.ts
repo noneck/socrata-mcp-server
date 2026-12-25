@@ -116,6 +116,14 @@ describe('fetch', () => {
     expect(again.url).toBe(first.url);
   });
 
+  it('the link keeps the portal of a record on another port', async () => {
+    const { url } = bodyOf(await handleFetchTool({ id: `record:https://${HOST}:8443:abcd-1234:${ROW}` }));
+    documentCache.clear();
+    portals.seen.length = 0;
+    expect(bodyOf(await handleFetchTool({ id: url })).url).toBe(url);
+    expect(hostsCalled()).toEqual([`${HOST}:8443`]);
+  });
+
   it('a row id with a reserved character survives the link', async () => {
     const { url } = bodyOf(await handleFetchTool({ id: `record:${HOST}:abcd-1234:a&b=c` }));
     expect(new URL(url).searchParams.get('row_id')).toBe('a&b=c');
