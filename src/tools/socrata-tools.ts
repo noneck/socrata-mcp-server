@@ -711,6 +711,9 @@ function tryParseUrlIdentifier(input: string): ParsedFetchIdentifier | null {
     if (!url.hostname) {
       return null;
     }
+    if (!/^https?:$/.test(url.protocol) || url.username || url.password) {
+      return null;
+    }
     const datasetMatch = url.pathname.match(DATASET_ID_IN_PATH_REGEX);
     if (!datasetMatch) {
       return null;
@@ -751,8 +754,8 @@ function parseFetchIdentifier(rawId: string): ParsedFetchIdentifier {
   }
 
   if (trimmed.startsWith('dataset:') || trimmed.startsWith('record:')) {
-    // A portal may be written with its scheme or a port, and either adds a colon (#129).
-    const parts = /^(dataset|record):\s*(?:https?:\/\/)?(?!https?:)([^:]*(?::\d+(?=:))?):([^:/]*)(?::([^:]*))?/i.exec(trimmed);
+    // The dataset id is found by its shape: a portal's scheme or port adds a colon of its own (#129).
+    const parts = /^(dataset|record):(.+?):([a-z0-9]{4}-[a-z0-9]{4})(?::(.*))?$/i.exec(trimmed);
     const kind = trimmed.split(':')[0] as 'dataset' | 'record';
     const [domain, datasetId, recordId] = parts?.slice(2) ?? [];
 
@@ -779,7 +782,7 @@ function parseFetchIdentifier(rawId: string): ParsedFetchIdentifier {
   }
 
   let parsed = tryParseUrlIdentifier(trimmed);
-  if (!parsed && trimmed.includes('/') && !/^https?:/i.test(trimmed)) {
+  if (!parsed && trimmed.includes('/') && !/^[a-z][a-z0-9+.-]*:\/\//i.test(trimmed)) {
     parsed = tryParseUrlIdentifier(`https://${trimmed}`);
   }
   if (parsed) {
@@ -796,7 +799,7 @@ function parseFetchIdentifier(rawId: string): ParsedFetchIdentifier {
     };
   }
 
-  const colonParts = trimmed.replace(/^https?:\/\//i, '').split(':');
+  const colonParts = trimmed.split(':');
   if (colonParts.length === 2) {
     const [first, second] = colonParts;
     if (STRICT_DATASET_ID_REGEX.test(first) && second) {
@@ -807,14 +810,16 @@ function parseFetchIdentifier(rawId: string): ParsedFetchIdentifier {
         recordId: second
       };
     }
+  }
 
-    if ((first.includes('.') || first.includes('localhost')) && STRICT_DATASET_ID_REGEX.test(second)) {
-      return {
-        kind: 'dataset',
-        domain: first.toLowerCase(),
-        datasetId: second.toLowerCase()
-      };
-    }
+  // `<portal>:<dataset-id>`, where the portal may carry its scheme or a port.
+  const [, portal, id] = /^(.+):([a-z0-9]{4}-[a-z0-9]{4})$/i.exec(trimmed) ?? [];
+  if (portal && (portal.includes('.') || portal.includes('localhost'))) {
+    return {
+      kind: 'dataset',
+      domain: resolvePortalDomain(portal, FETCH_NAMES_A_PORTAL),
+      datasetId: id.toLowerCase()
+    };
   }
 
   throw new McpError(
