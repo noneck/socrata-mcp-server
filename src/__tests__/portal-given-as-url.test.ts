@@ -94,7 +94,11 @@ describe('fetch', () => {
     [`dataset: https://${HOST}/:abcd-1234`, HOST],
     [`dataset:${HOST}/some/path:abcd-1234`, HOST],
     [`dataset:https://${HOST}:8443:abcd-1234`, `${HOST}:8443`],
+    [`dataset:https://${HOST}:8443/some/path:abcd-1234`, `${HOST}:8443`],
     [`https://${HOST}:abcd-1234`, HOST],
+    [`https://${HOST}:8443:abcd-1234`, `${HOST}:8443`],
+    [`${HOST}:8443:abcd-1234`, `${HOST}:8443`],
+    [`https://${HOST}:8443/d/abcd-1234`, `${HOST}:8443`],
     [`record:https://${HOST}:abcd-1234:${ROW}`, HOST],
     [`record:https://${HOST}/some/path:abcd-1234:${ROW}`, HOST],
     [`record:${HOST}:8443:abcd-1234:${ROW}`, `${HOST}:8443`]
@@ -105,8 +109,11 @@ describe('fetch', () => {
     expect(url.split('?')[0]).toBe(`https://${host}/dataset/abcd-1234`);
   });
 
-  it.each([`dataset:https://${HOST}/d/abcd-1234`, `dataset:ftp://${HOST}:abcd-1234`, `dataset:https:${HOST}:abcd-1234`])(
-    'an identifier with no portal and id in their places is refused, and nothing is sent: %s',
+  it.each([
+    `dataset:https://${HOST}/d/abcd-1234`, `dataset:ftp://${HOST}:abcd-1234`, `dataset:https:${HOST}:abcd-1234`,
+    `dataset:https://me:secret@${HOST}:abcd-1234`, `ftp://${HOST}/d/abcd-1234`, `https://me:secret@${HOST}/d/abcd-1234`,
+    `https://me@${HOST}:abcd-1234`, 'https://abcd-1234:row-1'
+  ])(    'an identifier with no portal and id in their places is refused, and nothing is sent: %s',
     async (id) => {
       await expect(handleFetchTool({ id })).rejects.toMatchObject({ code: ErrorCode.InvalidParams });
       expect(portals.seen).toEqual([]);
