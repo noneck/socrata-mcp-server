@@ -745,7 +745,8 @@ function tryParseUrlIdentifier(input: string): ParsedFetchIdentifier | null {
 }
 
 function parseFetchIdentifier(rawId: string): ParsedFetchIdentifier {
-  const trimmed = rawId.trim();
+  // A portal written with its scheme would add a colon to the parts read below (#129).
+  const trimmed = rawId.trim().replace(/^(dataset|record):https?:\/\//i, '$1:');
   if (!trimmed) {
     throw new McpError(ErrorCode.InvalidParams, 'Document ID is required');
   }
@@ -1006,7 +1007,8 @@ export async function handleFetchTool(
     id,
     title,
     text: JSON.stringify(document, null, 2),
-    url: `${resolvedDomain}/dataset/${datasetId}/row/${recordId}`,
+    // The dataset's page. Portals have no page for one row; `row_id` is what fetch reads back (#129).
+    url: `https://${resolvedDomain}/dataset/${datasetId}?row_id=${encodeURIComponent(recordId)}`,
     metadata: {
       datasetId,
       domain: resolvedDomain
